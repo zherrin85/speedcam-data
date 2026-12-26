@@ -1,0 +1,27 @@
+name: Update camera data
+on:
+  schedule:
+    - cron: "17 11 * * *"   # daily, about 3-4 am in Los Angeles
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python updater/tests/test_update.py
+      - id: update
+        run: python updater/update_cameras.py
+        continue-on-error: true
+      - name: Save changes
+        run: |
+          git config user.name "camera-data-bot"
+          git config user.email "camera-data-bot@users.noreply.github.com"
+          git add -A data
+          git diff --cached --quiet || { git commit -m "Update camera data"; git push; }
+      - name: Fail the run so GitHub emails the owner when a person needs to look
+        if: steps.update.outcome == 'failure'
+        run: cat data/review.txt; exit 1
